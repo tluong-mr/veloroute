@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VeloRoute — Virtual Cycling</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <!-- Fullscreen 3D Satellite Map -->
+    <div id="map"></div>
+
+    <!-- Rouvy-Style Glass HUD -->
+    <div class="hud-layer">
+      <!-- Top Telemetry & Connection Bar -->
+      <div class="top-bar">
+        <!-- Primary Power / Cadence / HR -->
+        <div class="glass metrics-primary">
+          <div class="power-block">
+            <div class="power-row">
+              <span id="hud-power" class="power-val">0</span>
+              <span class="power-unit">W</span>
+            </div>
+            <div class="power-sub">
+              <span id="hud-zone" class="zone-pill">Z1</span>
+              <span id="hud-target">ERG -- W</span>
+            </div>
+          </div>
+
+          <div class="secondary-metrics">
+            <div class="metric-mini">
+              <span class="label">Cadence</span>
+              <span id="hud-cadence" class="val">0</span>
+              <span class="unit">RPM</span>
+            </div>
+            <div class="metric-mini">
+              <span class="label">Heart Rate</span>
+              <span id="hud-hr" class="val">--</span>
+              <span class="unit">BPM</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center Speed, Distance, Time, Grade, Ghost -->
+        <div class="glass metrics-center">
+          <div class="center-item">
+            <span class="label">Speed</span>
+            <span id="hud-speed" class="val">0.0</span>
+            <span id="hud-speed-unit" class="sub">mph</span>
+          </div>
+          <div class="center-item">
+            <span class="label">Distance</span>
+            <span id="hud-dist" class="val">0.00</span>
+            <span id="hud-dist-rem" class="sub">of 32.4 mi</span>
+          </div>
+          <div class="center-item">
+            <span class="label">Time</span>
+            <span id="hud-time" class="val">00:00</span>
+            <span id="hud-ele" class="sub">530 ft</span>
+          </div>
+          <div class="center-item">
+            <span class="label">Grade</span>
+            <span id="hud-grade" class="val grade-val">0.0%</span>
+            <span class="sub">Slope</span>
+          </div>
+          <div class="center-item">
+            <span class="label">vs Ghost</span>
+            <span id="hud-ghost" class="ghost-badge">EVEN</span>
+          </div>
+        </div>
+
+        <!-- Top Right Controls -->
+        <div class="top-actions">
+          <button id="btn-connect-h3" class="btn btn-primary" title="Pair Saris H3 via Web Bluetooth FTMS">
+            <span id="dot-h3" class="dot"></span>
+            <span id="label-h3">Connect Saris H3</span>
+          </button>
+          <button id="btn-connect-hr" class="btn" title="Pair optional Bluetooth Heart Rate Monitor">
+            <span id="dot-hr" class="dot"></span>
+            <span>HR</span>
+          </button>
+          <button id="btn-sim-mode" class="btn" title="Test the virtual ride with a simulated trainer">
+            <span id="dot-sim" class="dot"></span>
+            <span>Demo Trainer</span>
+          </button>
+          <button id="btn-camera" class="btn" title="Cycle 3D Chase / 2D Follow / Overview">
+            Cam: 3D Chase
+          </button>
+          <button id="btn-street" class="btn" title="Toggle optional Mapillary / Google Street View panel">
+            Street View
+          </button>
+          <button id="btn-routes" class="btn" title="Browse or add GPX routes in your library">
+            <span>Routes</span>
+            <span id="route-count" class="count-pill">1</span>
+          </button>
+          <button id="btn-settings" class="btn" title="Rider, Units & Street View Settings">
+            Settings
+          </button>
+        </div>
+      </div>
+
+      <!-- Middle Row: Optional Street View (left) & Trainer Control Drawer (right) -->
+      <div class="middle-row">
+        <div id="street-panel" class="glass street-panel hidden hud-interactive">
+          <div class="street-header">
+            <span id="street-status">Street View</span>
+            <button id="btn-close-street" class="btn" style="padding: 2px 7px; font-size: 10px">
+              Hide
+            </button>
+          </div>
+          <div class="street-body">
+            <img id="street-img" class="hidden" alt="Street level view along route" />
+            <div id="street-empty" class="street-empty">
+              <span>Add a free Mapillary token or Google Street View key in Settings to enable street-level photos.</span>
+              <button id="btn-street-settings" class="btn btn-primary" style="padding: 5px 10px">
+                Open Settings
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Trainer Control Panel -->
+        <div class="glass trainer-panel hud-interactive">
+          <div class="panel-header">
+            <span id="trainer-panel-title" class="panel-title">Saris H3 Control</span>
+            <span id="route-name" class="route-badge">BayTrail_Ride</span>
+          </div>
+
+          <div class="trainer-select-row">
+            <label for="select-trainer">Trainer</label>
+            <select id="select-trainer">
+              <option value="saris-h3">Saris H3 / H3+</option>
+              <option value="wahoo">Wahoo KICKR / CORE</option>
+              <option value="zwift">Zwift Hub / Hub One</option>
+              <option value="generic">Any FTMS Trainer</option>
+            </select>
+          </div>
+
+          <div class="segmented" role="tablist">
+            <button class="seg-btn active" data-mode="erg-replay">ERG Replay</button>
+            <button class="seg-btn" data-mode="erg-manual">Manual ERG</button>
+            <button class="seg-btn" data-mode="sim">SIM Grade</button>
+          </div>
+
+          <!-- ERG Replay Controls -->
+          <div id="controls-erg-replay" class="control-group">
+            <div class="control-row">
+              <span>GPX Intensity</span>
+              <strong id="val-intensity">100%</strong>
+            </div>
+            <input id="slider-intensity" type="range" min="50" max="150" step="5" value="100" />
+            <div class="control-row">
+              <span>Power Smoothing</span>
+              <select id="select-smoothing" style="background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.25);border-radius:6px;padding:2px 6px;font-size:11px;">
+                <option value="power3s">3s (Responsive)</option>
+                <option value="power10s" selected>10s (Smooth)</option>
+                <option value="power30s">30s (Steady)</option>
+              </select>
+            </div>
+            <div class="control-row" style="color:#94a3b8;font-size:11px;">
+              <span>Recorded GPX Power</span>
+              <strong id="val-gpx-power" style="color:#facc15">-- W</strong>
+            </div>
+          </div>
+
+          <!-- Manual ERG Controls -->
+          <div id="controls-erg-manual" class="control-group hidden">
+            <div class="control-row">
+              <span>Target Power</span>
+              <strong id="val-manual-erg" style="color:#38bdf8">150 W</strong>
+            </div>
+            <input id="slider-manual-erg" type="range" min="40" max="500" step="5" value="150" />
+            <div class="step-buttons">
+              <button class="btn" data-erg-delta="-25">-25W</button>
+              <button class="btn" data-erg-delta="-5">-5W</button>
+              <button class="btn" data-erg-delta="5">+5W</button>
+              <button class="btn" data-erg-delta="25">+25W</button>
+            </div>
+          </div>
+
+          <!-- SIM Grade Controls -->
+          <div id="controls-sim" class="control-group hidden">
+            <div class="control-row">
+              <span>Trainer Difficulty</span>
+              <strong id="val-difficulty">100%</strong>
+            </div>
+            <input id="slider-difficulty" type="range" min="25" max="100" step="5" value="100" />
+            <div class="control-row" style="color:#94a3b8;font-size:11px;">
+              <span id="label-sent-grade">Grade Sent to Saris H3</span>
+              <strong id="val-sent-grade" style="color:#4ade80">0.0%</strong>
+            </div>
+          </div>
+
+          <!-- Ride Transport -->
+          <div class="transport-row">
+            <button id="btn-play-pause" class="btn btn-orange">▶ Start Ride</button>
+            <button id="btn-reset" class="btn">Reset</button>
+            <button id="btn-export" class="btn" title="Download indoor ride as GPX for Strava">
+              Export
+            </button>
+          </div>
+
+          <!-- Bluetooth FTMS Log -->
+          <div id="ble-log" class="ble-log">
+            Ready. Pick your trainer (Saris H3, Wahoo, Zwift Hub), then click Connect or Demo Trainer.
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Interactive Elevation & Power Profile -->
+      <div class="glass bottom-bar hud-interactive">
+        <div class="elevation-header">
+          <span>Route Profile · Click or drag to jump to any segment</span>
+          <div class="elevation-legend">
+            <span class="legend-item">
+              <span class="swatch" style="background:#f97316"></span> Completed
+            </span>
+            <span class="legend-item">
+              <span class="swatch" style="background:#38bdf8"></span> Elevation
+            </span>
+            <span class="legend-item">
+              <span class="swatch" style="background:#facc15"></span> GPX Power
+            </span>
+            <span class="legend-item">
+              <span class="swatch" style="background:#c084fc"></span> Ghost
+            </span>
+          </div>
+        </div>
+        <canvas id="elevation-canvas"></canvas>
+      </div>
+    </div>
+
+    <!-- Route Library Modal -->
+    <div id="library-modal" class="modal-backdrop hidden">
+      <div class="glass modal modal-library">
+        <div class="library-header">
+          <div>
+            <h2>Route Library</h2>
+            <p id="library-status" class="modal-note">
+              Saved in public/routes/ · Drop GPX files from Strava, Garmin, or RideWithGPS
+            </p>
+          </div>
+          <button id="btn-close-library" class="btn">Close</button>
+        </div>
+
+        <div class="library-toolbar">
+          <input
+            id="library-search"
+            type="search"
+            placeholder="Search saved routes..."
+          />
+          <select id="library-sort">
+            <option value="newest">Sort: Newest</option>
+            <option value="distance">Sort: Longest</option>
+            <option value="climbing">Sort: Most Climbing</option>
+            <option value="name">Sort: Name (A–Z)</option>
+          </select>
+          <label class="btn btn-primary" for="library-file-input">
+            + Add GPX
+          </label>
+          <input
+            id="library-file-input"
+            type="file"
+            accept=".gpx,.xml"
+            multiple
+            class="hidden"
+          />
+        </div>
+
+        <div id="library-dropzone" class="library-dropzone">
+          Drag &amp; drop one or more <strong>.gpx</strong> files here to permanently save them to your collection
+        </div>
+
+        <div id="library-grid" class="library-grid"></div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal-backdrop hidden">
+      <div class="glass modal">
+        <h2>Ride &amp; Visual Settings</h2>
+        <div class="field-grid">
+          <div class="field">
+            <label for="set-units">Units</label>
+            <select id="set-units">
+              <option value="imperial">Imperial (mph, mi, ft)</option>
+              <option value="metric">Metric (km/h, km, m)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="set-ftp">FTP (Watts)</label>
+            <input id="set-ftp" type="number" min="80" max="500" value="200" />
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="set-weight">Rider + Bike Weight (kg)</label>
+            <input id="set-weight" type="number" min="45" max="150" value="84" />
+          </div>
+          <div class="field">
+            <label for="set-street-provider">Street View Provider</label>
+            <select id="set-street-provider">
+              <option value="mapillary">Mapillary (Free Token)</option>
+              <option value="google">Google Street View (API Key)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="set-mapillary-token">Mapillary Access Token (Optional, Free)</label>
+          <input id="set-mapillary-token" type="password" placeholder="MLY|..." />
+        </div>
+
+        <div class="field">
+          <label for="set-google-key">Google Maps API Key (Optional)</label>
+          <input id="set-google-key" type="password" placeholder="AIza..." />
+        </div>
+
+        <p class="modal-note">
+          Keys are stored locally in your browser's localStorage and never leave your machine.
+          The 3D Satellite Chase-Cam works with zero API keys.
+        </p>
+
+        <div class="modal-actions">
+          <button id="btn-cancel-settings" class="btn">Cancel</button>
+          <button id="btn-save-settings" class="btn btn-primary">Save Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

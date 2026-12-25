@@ -1,0 +1,8 @@
+# Personal GPX route files (keep GPS coordinates local)
+public/routes/*.gpx
+*.gpx
+
+# macOS & tooling
+.DS_Store
+node_modules/
+.env
