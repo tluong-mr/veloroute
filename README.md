@@ -70,6 +70,16 @@ VeloRoute runs locally on your computer using **Node.js** (a free runtime). You 
    - **Garmin Fenix / Forerunner tip:** On your watch, open *Sensors & Accessories → Wrist Heart Rate → Broadcast Heart Rate* and press **Start** so the watch actively displays **"Broadcasting"** (if needed, temporarily toggle **Phone** off on the watch so your phone doesn't hold the BLE connection).
 4. Start pedaling — the ride automatically starts once power is detected, or click **▶ Start Ride**.
 
+### Supported Heart Rate Monitors (Bluetooth BLE Only — No ANT+)
+
+VeloRoute uses **Web Bluetooth (`0x180D`)**, so **ANT+ only sensors are not supported**. Any standard Bluetooth Low Energy (BLE) heart rate monitor works out of the box, including:
+
+- **Chest & Arm Straps:** Wahoo TICKR / TICKR X / TICKR FIT, Polar H10 / H9 / Verity Sense, Garmin HRM-Pro / HRM-Dual, Scosche Rhythm, and generic Bluetooth straps from Amazon (CooSpo, Magene, XOSS, Powr Labs, etc.).
+- **Smartwatches with BLE HR Broadcast:** Garmin Fenix / Forerunner / Epix (with *Broadcast Heart Rate* enabled), Coros, and Polar watches.
+- **Not supported natively:** ANT+ only straps (no Bluetooth) and Apple Watch (requires a third-party BLE bridge app such as HeartCast or ECHO).
+
+> **Tip:** Make sure chest strap contacts are moistened and the monitor is not currently connected to another app on your phone.
+
 ---
 
 ## Managing Your Route Library
