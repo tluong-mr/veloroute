@@ -190,6 +190,24 @@ function readRequestBody(req, maxBytes = 25 * 1024 * 1024) {
   });
 }
 
+function escapeXml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function updateGpxTrackName(xmlText, newName) {
+  const safe = escapeXml(newName);
+  if (/(<trk>[\s\S]*?<name>)[^<]*(<\/name>)/i.test(xmlText)) {
+    return xmlText.replace(/(<trk>[\s\S]*?<name>)[^<]*(<\/name>)/i, `$1${safe}$2`);
+  }
+  if (/<trk>/i.test(xmlText)) {
+    return xmlText.replace(/<trk>/i, `<trk>\n  <name>${safe}</name>`);
+  }
+  return xmlText;
+}
+
 function sendJson(res, status, obj) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -240,6 +258,30 @@ const server = http.createServer(async (req, res) => {
       const meta = summarizeGpx(xml, filename, stat);
       metaCache.set(`${filename}:${stat.mtimeMs}`, meta);
       return sendJson(res, 201, { route: meta });
+    }
+
+    // API: Rename route (updates <trk><name> inside the .gpx file)
+    if (req.method === 'PATCH' && pathname.startsWith('/api/routes/')) {
+      const requested = path.basename(pathname.slice('/api/routes/'.length));
+      if (!/\.gpx$/i.test(requested)) {
+        return sendJson(res, 400, { error: 'Invalid route filename.' });
+      }
+      const targetPath = path.join(ROUTES_DIR, requested);
+      if (!targetPath.startsWith(ROUTES_DIR)) {
+        return sendJson(res, 403, { error: 'Forbidden.' });
+      }
+      const body = JSON.parse(await readRequestBody(req, 64 * 1024));
+      const newName = String(body.name || '').trim();
+      if (!newName) {
+        return sendJson(res, 400, { error: 'Route name cannot be empty.' });
+      }
+      const xml = await fs.readFile(targetPath, 'utf8');
+      const updatedXml = updateGpxTrackName(xml, newName);
+      await fs.writeFile(targetPath, updatedXml, 'utf8');
+      const stat = await fs.stat(targetPath);
+      const meta = summarizeGpx(updatedXml, requested, stat);
+      metaCache.set(`${requested}:${stat.mtimeMs}`, meta);
+      return sendJson(res, 200, { route: meta });
     }
 
     // API: Delete saved GPX route

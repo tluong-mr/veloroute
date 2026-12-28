@@ -52,6 +52,7 @@ export class RouteLibrary {
     statusEl,
     countBadgeEl,
     onSelectRoute,
+    onRenameRoute,
     onLog,
   }) {
     this.modalEl = modalEl;
@@ -64,6 +65,7 @@ export class RouteLibrary {
     this.countBadgeEl = countBadgeEl;
 
     this.onSelectRoute = onSelectRoute || (() => {});
+    this.onRenameRoute = onRenameRoute || (() => {});
     this.onLog = onLog || (() => {});
 
     this.routes = [];
@@ -181,6 +183,30 @@ export class RouteLibrary {
     }
   }
 
+  async renameRoute(route, newName) {
+    const trimmed = String(newName || '').trim();
+    if (!trimmed || trimmed === route.name) {
+      this.render();
+      return;
+    }
+    try {
+      const resp = await fetch(`/api/routes/${encodeURIComponent(route.filename)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+      this.statusEl.textContent = `Renamed to "${trimmed}"`;
+      this.onLog(`Renamed ${route.filename} → "${trimmed}".`);
+      this.onRenameRoute(data.route);
+      await this.refresh();
+    } catch (err) {
+      this.statusEl.textContent = `Rename failed: ${err.message}`;
+      this.render();
+    }
+  }
+
   async deleteRoute(route) {
     if (!confirm(`Delete "${route.name}" (${route.filename}) from your route library?`)) {
       return;
@@ -257,6 +283,7 @@ export class RouteLibrary {
         </div>
         <div class="route-card-actions">
           <button class="btn btn-primary btn-ride-route">${isActive ? 'Resume Route' : 'Ride Route'}</button>
+          <button class="btn btn-rename-route" title="Rename this route">Rename</button>
           <button class="btn btn-delete-route" title="Remove from library">Delete</button>
         </div>
       `;
@@ -264,6 +291,34 @@ export class RouteLibrary {
       card.querySelector('.btn-ride-route').addEventListener('click', () => {
         this.onSelectRoute(r);
         this.close();
+      });
+      card.querySelector('.btn-rename-route').addEventListener('click', () => {
+        const titleEl = card.querySelector('.route-card-titles h3');
+        if (!titleEl) return;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'route-rename-input';
+        input.value = r.name;
+        titleEl.replaceWith(input);
+        input.focus();
+        input.select();
+
+        let committed = false;
+        const commit = () => {
+          if (committed) return;
+          committed = true;
+          this.renameRoute(r, input.value);
+        };
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          } else if (e.key === 'Escape') {
+            committed = true;
+            this.render();
+          }
+        });
+        input.addEventListener('blur', commit);
       });
       card.querySelector('.btn-delete-route').addEventListener('click', () => {
         this.deleteRoute(r);

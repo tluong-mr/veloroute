@@ -20,7 +20,6 @@ A local, Rouvy-style 3D virtual cycling web app that turns your outdoor `.gpx` r
 - **Realistic Cycling Physics & Ghost Rider:** Virtual speed is computed from your live watts, road grade, aerodynamic drag, rolling resistance, and rider+bike weight — while racing a live **Ghost Rider** from your original outdoor ride.
 - **Persistent Route Library:** Save, search, sort, and launch `.gpx` routes from `public/routes/` with mini elevation profiles.
 - **Interactive Elevation Profile & GPX Export:** Click or drag anywhere on the bottom route chart to jump to any climb or segment, and export your indoor ride as a `.gpx` file for Strava.
-- **Built-in Demo Trainer:** Preview and test routes without pairing a physical trainer.
 - **Optional Street View Overlay:** Supports free **Mapillary** tokens or **Google Street View** API keys in Settings.
 
 ---
@@ -33,29 +32,43 @@ A local, Rouvy-style 3D virtual cycling web app that turns your outdoor `.gpx` r
 
 ---
 
-## Quick Start
+## First-Time Setup (Installing Node.js)
 
-### Option 1: Double-Click Launcher (macOS)
-Double-click **`Launch VeloRoute.command`** in Finder. It starts the local server (if not already running) and opens `http://localhost:5173` in Google Chrome.
+VeloRoute runs locally on your computer using **Node.js** (a free runtime). You only need to install it once:
 
-### Option 2: Terminal
-```bash
-cd /Users/tomluong/Documents/Projects/Cycling
-npm start
-```
-Then open **http://localhost:5173** in Chrome or Edge.
+### macOS
+1. Go to **https://nodejs.org/** and click the green **LTS** button to download the macOS installer (`.pkg`).
+2. Double-click the downloaded `.pkg` file and click **Continue** / **Install** through the wizard.
+
+### Windows
+1. Go to **https://nodejs.org/** and click the green **LTS** button to download the Windows installer (`.msi`).
+2. Double-click the downloaded `.msi` file and click **Next** through the defaults, then **Install**.
 
 ---
 
-## Connecting Your Smart Trainer
+## Quick Start
+
+1. **Download VeloRoute:**
+   - Click the green **`<> Code`** button at the top of this GitHub page → **Download ZIP**, then unzip the folder. *(Or run `git clone https://github.com/tluong-mr/veloroute.git` in a terminal.)*
+2. **Launch the app:**
+   - **macOS:** Double-click **`Launch VeloRoute.command`** in Finder. *(If macOS asks for permission the first time, right-click it → **Open** → **Open**.)*
+   - **Windows:** Double-click **`Launch VeloRoute.bat`**.
+   - **Terminal (Mac/Windows/Linux):**
+     ```bash
+     cd veloroute
+     npm start
+     ```
+3. Open **http://localhost:5173** in **Google Chrome** or **Microsoft Edge** (Safari and Firefox do not support Web Bluetooth).
+
+---
+
+## Connecting Your Smart Trainer & Heart Rate Monitor
 
 1. Power on your trainer and make sure it is **not** currently connected to another app (e.g., Zwift, Rouvy, Saris, or Wahoo app on your phone).
-2. In the right-hand **Control Panel**, pick your trainer from the **Trainer** dropdown (`Saris H3 / H3+`, `Wahoo KICKR / CORE`, `Zwift Hub / Hub One`, or `Any FTMS Trainer`).
-3. Click **Connect [Trainer]** in the top bar and select your trainer from Chrome's Bluetooth picker.
-4. *(Optional)* Click **HR** to pair a Bluetooth chest strap or watch.
-5. Start pedaling — the ride automatically starts once power is detected, or click **▶ Start Ride**.
-
-> **Tip:** Want to preview a route off the bike? Click **Demo Trainer** in the top bar to simulate pedaling in any mode.
+2. Click **Connect Trainer** in the top bar and select your trainer from Chrome's Bluetooth picker — VeloRoute automatically detects **Saris H3 / Hammer**, **Wahoo KICKR / CORE** (FTMS + legacy CPS), **Zwift Hub / Hub One**, and any FTMS trainer.
+3. *(Optional)* Click **HR** to pair a Bluetooth heart rate strap or watch.
+   - **Garmin Fenix / Forerunner tip:** On your watch, open *Sensors & Accessories → Wrist Heart Rate → Broadcast Heart Rate* and press **Start** so the watch actively displays **"Broadcasting"** (if needed, temporarily toggle **Phone** off on the watch so your phone doesn't hold the BLE connection).
+4. Start pedaling — the ride automatically starts once power is detected, or click **▶ Start Ride**.
 
 ---
 
@@ -65,7 +78,7 @@ Click **Routes** in the top bar to open the Route Library:
 
 - **Add routes via UI:** Click **+ Add GPX** or drag-and-drop one or more `.gpx` files (from Strava, Garmin Connect, or RideWithGPS) onto the dropzone — or drop a `.gpx` file anywhere on the app window.
 - **Add routes via Finder:** Copy `.gpx` files directly into `public/routes/` and click **Routes** to refresh.
-- **Switch or delete routes:** Search or sort by newest, longest, most climbing, or name, then click **Ride Route** or **Delete**.
+- **Switch, rename, or delete routes:** Search or sort by newest, longest, most climbing, or name, then click **Ride Route**, **Rename**, or **Delete**.
 
 ---
 
@@ -96,11 +109,20 @@ All settings and optional keys are stored locally in your browser's `localStorag
 
 ---
 
+## Uploading Your Ride to Strava
+
+1. When you finish riding, click **Export** in the right-hand control panel (before clicking **Reset** or closing the tab) to download `VeloRoute_YYYY-MM-DD.gpx`.
+2. Open **https://www.strava.com/upload/select** (or click **`+` → Upload activity → File** on Strava web).
+3. Upload the downloaded `.gpx` file, confirm the activity type is **Virtual Ride**, and click **Save & View**.
+
+---
+
 ## Project Structure
 
 ```text
-Cycling/
+veloroute/
 ├── Launch VeloRoute.command   # Double-clickable macOS launcher
+├── Launch VeloRoute.bat       # Double-clickable Windows launcher
 ├── package.json
 ├── server.mjs                 # Zero-dependency local HTTP server & /api/routes
 ├── index.html                 # Main cockpit UI & modals
@@ -115,6 +137,5 @@ Cycling/
     ├── mapView.js             # MapLibre GL 3D satellite chase-cam map
     ├── streetView.js          # Optional Mapillary / Google Street View overlay
     ├── elevationChart.js      # Interactive canvas elevation & power profile
-    ├── routeLibrary.js        # Route picker modal, search, sort & upload
-    └── simTrainer.js          # Built-in Demo Virtual Trainer
+    └── routeLibrary.js        # Route picker modal, search, sort & upload
 ```

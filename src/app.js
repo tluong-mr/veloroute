@@ -182,6 +182,12 @@ const routeLibrary = new RouteLibrary({
   onSelectRoute: async (meta) => {
     await loadRouteByMeta(meta);
   },
+  onRenameRoute: (meta) => {
+    if (meta && meta.filename === routeLibrary.activeFilename && state.route) {
+      state.route.name = meta.name;
+      el.routeName.textContent = meta.name;
+    }
+  },
   onLog: appendLog,
 });
 
