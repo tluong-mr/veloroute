@@ -1,6 +1,7 @@
-# Personal GPX route files (keep GPS coordinates local)
-public/routes/*.gpx
+# Personal GPX route files (keep personal GPS coordinates local, include only Default.gpx)
 *.gpx
+public/routes/*.gpx
+!public/routes/Default.gpx
 
 # macOS & tooling
 .DS_Store

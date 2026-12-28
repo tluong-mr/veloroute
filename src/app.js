@@ -674,7 +674,7 @@ async function boot() {
     const lastSaved = localStorage.getItem('veloroute_last_route');
     const chosen =
       routes.find((r) => r.filename === lastSaved) ||
-      routes.find((r) => r.filename === 'BayTrail_Ride.gpx') ||
+      routes.find((r) => r.filename === 'Default.gpx') ||
       routes[0];
     if (chosen) {
       await loadRouteByMeta(chosen);
