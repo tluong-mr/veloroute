@@ -564,7 +564,8 @@ input[type="range"] {
   color: #cbd5e1;
   max-height: 92px;
   overflow-y: auto;
-  line-height: 1.4;
+  line-height: 1.45;
+  white-space: pre-wrap;
 }
 
 /* Bottom Elevation Bar */

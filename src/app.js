@@ -8,8 +8,7 @@ import {
   formatDistance,
   formatElevation,
 } from './physics.js';
-import { SmartTrainerController, TRAINER_PROFILES, BleHeartRateMonitor } from './ftms.js';
-import { SimTrainer } from './simTrainer.js';
+import { SmartTrainerController, BleHeartRateMonitor } from './ftms.js';
 import { MapView } from './mapView.js';
 import { StreetViewLayer } from './streetView.js';
 import { ElevationChart } from './elevationChart.js';
@@ -60,12 +59,9 @@ const el = {
   dotH3: document.getElementById('dot-h3'),
   labelH3: document.getElementById('label-h3'),
   trainerPanelTitle: document.getElementById('trainer-panel-title'),
-  selectTrainer: document.getElementById('select-trainer'),
   labelSentGrade: document.getElementById('label-sent-grade'),
   btnHr: document.getElementById('btn-connect-hr'),
   dotHr: document.getElementById('dot-hr'),
-  btnSim: document.getElementById('btn-sim-mode'),
-  dotSim: document.getElementById('dot-sim'),
   btnCamera: document.getElementById('btn-camera'),
   btnStreet: document.getElementById('btn-street'),
   btnRoutes: document.getElementById('btn-routes'),
@@ -155,7 +151,6 @@ function appendLog(msg) {
 }
 
 // Controllers
-const simTrainer = new SimTrainer();
 const mapView = new MapView('map');
 const streetView = new StreetViewLayer({
   panelEl: el.streetPanel,
@@ -191,9 +186,7 @@ const routeLibrary = new RouteLibrary({
 });
 
 const h3 = new SmartTrainerController({
-  profileId: state.settings.trainerProfile,
   onTelemetry: (data) => {
-    if (simTrainer.enabled) return;
     if (data.powerWatts !== null) state.livePower = data.powerWatts;
     if (data.cadenceRpm !== null) state.liveCadence = Math.round(data.cadenceRpm);
     if (data.heartRateBpm !== null && data.heartRateBpm > 0 && state.externalHr === 0) {
@@ -205,13 +198,14 @@ const h3 = new SmartTrainerController({
     }
   },
   onStatus: ({ state: st, name }) => {
-    const prof = TRAINER_PROFILES[state.settings.trainerProfile] || TRAINER_PROFILES['saris-h3'];
     if (st === 'connected') {
+      const displayName = name || h3.profile.shortName || 'Trainer';
       el.btnH3.classList.remove('btn-primary');
       el.btnH3.classList.add('btn-connected');
       el.dotH3.classList.add('live');
-      el.labelH3.textContent = name || prof.shortName;
-      if (simTrainer.enabled) toggleSimMode(false);
+      el.labelH3.textContent = displayName;
+      el.trainerPanelTitle.textContent = `${h3.profile.shortName} Control`;
+      el.labelSentGrade.textContent = `Grade Sent to ${h3.profile.shortName}`;
       if (state.route) {
         sendTrainerCommand(sampleAtDistance(state.route, state.distM), true);
       }
@@ -221,7 +215,11 @@ const h3 = new SmartTrainerController({
       el.btnH3.classList.remove('btn-connected');
       el.btnH3.classList.add('btn-primary');
       el.dotH3.classList.remove('live');
-      el.labelH3.textContent = prof.connectLabel;
+      el.labelH3.textContent = 'Connect Trainer';
+      el.trainerPanelTitle.textContent = 'Trainer Control';
+      el.labelSentGrade.textContent = 'Grade Sent to Trainer';
+      state.livePower = 0;
+      state.liveCadence = 0;
     }
   },
   onLog: appendLog,
@@ -236,13 +234,13 @@ const hrMonitor = new BleHeartRateMonitor({
     if (st === 'connected') {
       el.btnHr.classList.add('btn-connected');
       el.dotHr.classList.add('live');
-      appendLog('Heart Rate Monitor connected.');
     } else {
       el.btnHr.classList.remove('btn-connected');
       el.dotHr.classList.remove('live');
       state.externalHr = 0;
     }
   },
+  onLog: appendLog,
 });
 
 function computeTargetErg(sample) {
@@ -287,30 +285,6 @@ function setRunning(running) {
   el.btnPlayPause.classList.toggle('btn-active', running);
 }
 
-function toggleSimMode(forceState) {
-  const next = typeof forceState === 'boolean' ? forceState : !simTrainer.enabled;
-  simTrainer.enabled = next;
-  el.btnSim.classList.toggle('btn-active', next);
-  el.dotSim.classList.toggle('sim', next);
-  if (next) {
-    appendLog('Demo Virtual Trainer enabled. Press Start Ride to preview!');
-    if (!state.isRunning) setRunning(true);
-  } else {
-    appendLog('Demo Virtual Trainer disabled.');
-  }
-}
-
-function applyTrainerProfileUi(profileId) {
-  const prof = TRAINER_PROFILES[profileId] || TRAINER_PROFILES['saris-h3'];
-  h3.setProfile(prof.id);
-  el.selectTrainer.value = prof.id;
-  el.trainerPanelTitle.textContent = prof.panelTitle;
-  el.labelSentGrade.textContent = `Grade Sent to ${prof.shortName}`;
-  if (!h3.connected) {
-    el.labelH3.textContent = prof.connectLabel;
-  }
-}
-
 function applySettingsToUi() {
   const s = state.settings;
   el.setUnits.value = s.units;
@@ -320,7 +294,6 @@ function applySettingsToUi() {
   el.setMapillaryToken.value = s.mapillaryToken;
   el.setGoogleKey.value = s.googleApiKey;
 
-  applyTrainerProfileUi(s.trainerProfile);
   elevChart.setUnits(s.units);
   routeLibrary.setUnits(s.units);
   streetView.configure({
@@ -424,20 +397,6 @@ function updateFrame(dtSec, forceCamera = false) {
 
   const sample = sampleAtDistance(state.route, state.distM);
 
-  // Step virtual simulator if enabled
-  if (simTrainer.enabled) {
-    const simData = simTrainer.step({
-      mode: state.mode,
-      targetErgWatts: computeTargetErg(sample),
-      gradePct: sample.grade,
-      dtSec,
-      isRunning: state.isRunning,
-    });
-    state.livePower = simData.powerWatts;
-    state.liveCadence = simData.cadenceRpm;
-    state.liveHr = simData.heartRateBpm;
-  }
-
   if (state.isRunning && dtSec > 0) {
     state.elapsedSec += dtSec;
     state.speedMps = stepCyclingPhysics({
@@ -536,8 +495,6 @@ el.btnHr.addEventListener('click', async () => {
   }
 });
 
-el.btnSim.addEventListener('click', () => toggleSimMode());
-
 const CAMERA_MODES = [
   { id: 'chase3d', label: 'Cam: 3D Chase' },
   { id: 'follow2d', label: 'Cam: 2D Follow' },
@@ -571,15 +528,6 @@ el.btnCloseStreet.addEventListener('click', () => {
 el.btnStreetSettings.addEventListener('click', () => {
   applySettingsToUi();
   el.modal.classList.remove('hidden');
-});
-
-el.selectTrainer.addEventListener('change', () => {
-  const nextId = el.selectTrainer.value;
-  state.settings.trainerProfile = nextId;
-  saveSettings(state.settings);
-  applyTrainerProfileUi(nextId);
-  const prof = TRAINER_PROFILES[nextId] || TRAINER_PROFILES['saris-h3'];
-  appendLog(`Switched trainer profile to ${prof.label}.`);
 });
 
 el.segButtons.forEach((btn) => {

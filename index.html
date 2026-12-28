@@ -75,17 +75,13 @@
 
         <!-- Top Right Controls -->
         <div class="top-actions">
-          <button id="btn-connect-h3" class="btn btn-primary" title="Pair Saris H3 via Web Bluetooth FTMS">
+          <button id="btn-connect-h3" class="btn btn-primary" title="Pair smart trainer (Saris H3, Wahoo KICKR, Zwift Hub, or any FTMS trainer)">
             <span id="dot-h3" class="dot"></span>
-            <span id="label-h3">Connect Saris H3</span>
+            <span id="label-h3">Connect Trainer</span>
           </button>
           <button id="btn-connect-hr" class="btn" title="Pair optional Bluetooth Heart Rate Monitor">
             <span id="dot-hr" class="dot"></span>
             <span>HR</span>
-          </button>
-          <button id="btn-sim-mode" class="btn" title="Test the virtual ride with a simulated trainer">
-            <span id="dot-sim" class="dot"></span>
-            <span>Demo Trainer</span>
           </button>
           <button id="btn-camera" class="btn" title="Cycle 3D Chase / 2D Follow / Overview">
             Cam: 3D Chase
@@ -126,18 +122,8 @@
         <!-- Right Trainer Control Panel -->
         <div class="glass trainer-panel hud-interactive">
           <div class="panel-header">
-            <span id="trainer-panel-title" class="panel-title">Saris H3 Control</span>
+            <span id="trainer-panel-title" class="panel-title">Trainer Control</span>
             <span id="route-name" class="route-badge">BayTrail_Ride</span>
-          </div>
-
-          <div class="trainer-select-row">
-            <label for="select-trainer">Trainer</label>
-            <select id="select-trainer">
-              <option value="saris-h3">Saris H3 / H3+</option>
-              <option value="wahoo">Wahoo KICKR / CORE</option>
-              <option value="zwift">Zwift Hub / Hub One</option>
-              <option value="generic">Any FTMS Trainer</option>
-            </select>
           </div>
 
           <div class="segmented" role="tablist">
@@ -190,7 +176,7 @@
             </div>
             <input id="slider-difficulty" type="range" min="25" max="100" step="5" value="100" />
             <div class="control-row" style="color:#94a3b8;font-size:11px;">
-              <span id="label-sent-grade">Grade Sent to Saris H3</span>
+              <span id="label-sent-grade">Grade Sent to Trainer</span>
               <strong id="val-sent-grade" style="color:#4ade80">0.0%</strong>
             </div>
           </div>
@@ -206,7 +192,7 @@
 
           <!-- Bluetooth FTMS Log -->
           <div id="ble-log" class="ble-log">
-            Ready. Pick your trainer (Saris H3, Wahoo, Zwift Hub), then click Connect or Demo Trainer.
+            Ready. Click "Connect Trainer" (Saris, Wahoo, Zwift Hub) and start pedaling.
           </div>
         </div>
       </div>

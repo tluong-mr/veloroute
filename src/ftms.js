@@ -159,9 +159,29 @@ export function parseCyclingPowerData(dataView) {
   return result;
 }
 
+const AUTO_FILTERS = [
+  { services: [FTMS_SERVICE] },
+  { namePrefix: 'KICKR', services: [CPS_SERVICE] },
+  { namePrefix: 'Wahoo', services: [CPS_SERVICE] },
+];
+
+function detectTrainerProfile(deviceName = '') {
+  const n = deviceName.toLowerCase();
+  if (n.includes('hammer') || n.includes('saris') || n.includes('h3') || n.includes('magnus')) {
+    return TRAINER_PROFILES['saris-h3'];
+  }
+  if (n.includes('kickr') || n.includes('wahoo')) {
+    return TRAINER_PROFILES.wahoo;
+  }
+  if (n.includes('zwift') || n.includes('hub')) {
+    return TRAINER_PROFILES.zwift;
+  }
+  return TRAINER_PROFILES.generic;
+}
+
 export class SmartTrainerController {
-  constructor({ profileId = 'saris-h3', onTelemetry, onStatus, onLog } = {}) {
-    this.profile = TRAINER_PROFILES[profileId] || TRAINER_PROFILES['saris-h3'];
+  constructor({ onTelemetry, onStatus, onLog } = {}) {
+    this.profile = TRAINER_PROFILES.generic;
     this.onTelemetry = onTelemetry || (() => {});
     this.onStatus = onStatus || (() => {});
     this.onLog = onLog || (() => {});
@@ -181,6 +201,7 @@ export class SmartTrainerController {
     this._lastSentErg = null;
     this._lastSentGrade = null;
     this._lastCommandTime = 0;
+    this._rawPacketLogs = 0;
 
     this._onDisconnected = this._handleDisconnected.bind(this);
     this._onBikeData = this._handleBikeData.bind(this);
@@ -206,16 +227,17 @@ export class SmartTrainerController {
     }
 
     this.onStatus({ state: 'connecting', name: 'Scanning...' });
-    this.log(`Scanning for ${this.profile.label} via Web Bluetooth...`);
+    this.log('Scanning for smart trainers (Saris, Wahoo, Zwift Hub, FTMS)...');
 
     const device = await navigator.bluetooth.requestDevice({
-      filters: this.profile.filters,
+      filters: AUTO_FILTERS,
       optionalServices: [FTMS_SERVICE, CPS_SERVICE, HRS_SERVICE, 0x180a],
     });
 
+    this.profile = detectTrainerProfile(device.name || '');
     this.device = device;
     this.device.addEventListener('gattserverdisconnected', this._onDisconnected);
-    this.log(`Selected trainer: ${device.name || this.profile.shortName}`);
+    this.log(`Selected ${device.name || 'Smart Trainer'} (profile: ${this.profile.label})`);
 
     this.server = await device.gatt.connect();
 
@@ -277,6 +299,7 @@ export class SmartTrainerController {
     this.connected = true;
     this._lastSentErg = null;
     this._lastSentGrade = null;
+    this._rawPacketLogs = 0;
 
     const ctrlOk = await this._sendControlCommand(new Uint8Array([OP_REQUEST_CONTROL]), 'Request Control');
     this.hasControl = ctrlOk;
@@ -356,7 +379,16 @@ export class SmartTrainerController {
   }
 
   _handleBikeData(event) {
-    this.onTelemetry(parseIndoorBikeData(event.target.value));
+    const dv = event.target.value;
+    const parsed = parseIndoorBikeData(dv);
+    if (this._rawPacketLogs < 4 && (parsed.powerWatts > 0 || parsed.cadenceRpm > 0 || this._rawPacketLogs === 0)) {
+      this._rawPacketLogs++;
+      const hex = Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join(' ');
+      this.log(`FTMS raw [${hex}] → P:${parsed.powerWatts}W C:${parsed.cadenceRpm}rpm`);
+    }
+    this.onTelemetry(parsed);
   }
 
   _handleCpsData(event) {
@@ -525,13 +557,19 @@ export class SmartTrainerController {
  * Optional standalone BLE Heart Rate Monitor (0x180D) connector.
  */
 export class BleHeartRateMonitor {
-  constructor({ onHeartRate, onStatus } = {}) {
+  constructor({ onHeartRate, onStatus, onLog } = {}) {
     this.onHeartRate = onHeartRate || (() => {});
     this.onStatus = onStatus || (() => {});
+    this.onLog = onLog || (() => {});
     this.device = null;
     this.connected = false;
     this._onHr = this._handleHr.bind(this);
     this._onDisc = this._handleDisc.bind(this);
+  }
+
+  log(msg) {
+    const ts = new Date().toLocaleTimeString();
+    this.onLog(`[${ts}] ${msg}`);
   }
 
   async connect() {
@@ -539,18 +577,43 @@ export class BleHeartRateMonitor {
       throw new Error('Web Bluetooth is not supported in this browser.');
     }
     this.onStatus({ state: 'connecting', name: 'Scanning...' });
+    this.log('Scanning for Heart Rate Monitor (Garmin Fenix, Polar, Wahoo, etc.)...');
+
+    // Filter to standard BLE Heart Rate monitors (0x180D) + Garmin watches by name
+    // so TVs/phones/other nearby devices don't clutter the picker.
     const device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [HRS_SERVICE] }],
+      filters: [
+        { services: [HRS_SERVICE] },
+        { namePrefix: 'fēnix' },
+        { namePrefix: 'fenix' },
+        { namePrefix: 'Fenix' },
+        { namePrefix: 'Garmin' },
+        { namePrefix: 'Forerunner' },
+      ],
+      optionalServices: [HRS_SERVICE],
     });
+
     this.device = device;
     this.device.addEventListener('gattserverdisconnected', this._onDisc);
+    this.log(`Connecting to HR device: ${device.name || 'Unknown BLE Device'}...`);
+
     const server = await device.gatt.connect();
-    const service = await server.getPrimaryService(HRS_SERVICE);
+    let service;
+    try {
+      service = await server.getPrimaryService(HRS_SERVICE);
+    } catch {
+      this.disconnect();
+      throw new Error(
+        `"${device.name || 'Device'}" is not broadcasting Heart Rate (0x180D). On Garmin Fenix 7, confirm Broadcast Heart Rate is active and not connected to another app.`
+      );
+    }
+
     const char = await service.getCharacteristic(HR_MEASUREMENT_CHAR);
     char.addEventListener('characteristicvaluechanged', this._onHr);
     await char.startNotifications();
     this.connected = true;
     this.onStatus({ state: 'connected', name: device.name || 'HR Monitor' });
+    this.log(`Heart Rate connected: ${device.name || 'HR Monitor'}`);
   }
 
   disconnect() {
