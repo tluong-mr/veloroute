@@ -64,6 +64,10 @@ VeloRoute runs locally on your computer using **Node.js** (a free runtime). You 
      ```
 3. Open **http://localhost:5173** in **Google Chrome** or **Microsoft Edge** (Safari and Firefox do not support Web Bluetooth).
 
+### Stopping VeloRoute
+- Close the Terminal / Command Prompt window that opened when you launched the app, **or** press **`Ctrl + C`** inside that window.
+- *(macOS tip: if a background server is still running on port 5173, run `lsof -ti:5173 | xargs kill` in Terminal.)*
+
 ---
 
 ## Connecting Your Smart Trainer & Heart Rate Monitor
