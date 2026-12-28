@@ -4,6 +4,8 @@ A local virtual cycling web app that turns your outdoor `.gpx` rides into intera
 
 **Now you can ride the exact routes you want, customized to you, just by uploading your `.gpx` file.** Want to relive the same intensity as your favorite outdoor group ride? Now you can. Want to dial it back for an easy-paced Coffee Ride? Now you can.
 
+![VeloRoute Virtual Cycling](docs/screenshot.jpg)
+
 ---
 
 ## Features
