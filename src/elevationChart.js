@@ -50,7 +50,14 @@ export class ElevationChart {
     this.render();
   }
 
-  update(riderDistM, ghostDistM) {
+  update(riderDistM, ghostDistM, force = false) {
+    if (
+      !force &&
+      Math.abs(riderDistM - this.riderDistM) < 12 &&
+      Math.abs(ghostDistM - this.ghostDistM) < 12
+    ) {
+      return;
+    }
     this.riderDistM = riderDistM;
     this.ghostDistM = ghostDistM;
     this.render();

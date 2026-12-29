@@ -15,6 +15,8 @@ export class MapView {
     this.currentBearing = 0;
     this.route = null;
     this._lastCamUpdate = 0;
+    this._lastRiderDist = -1;
+    this._lastGhostDist = -1;
   }
 
   init(initialCenter = [-122.3407, 37.531]) {
@@ -93,7 +95,7 @@ export class MapView {
       pitch: 68,
       bearing: 0,
       maxPitch: 82,
-      antialias: true,
+      antialias: false,
     });
 
     this.map.on('load', () => {
@@ -210,14 +212,21 @@ export class MapView {
   update(riderSample, ghostSample, route, forceCamera = false) {
     if (!this.ready || !this.map) return;
 
-    this.riderMarker?.setLngLat([riderSample.lon, riderSample.lat]);
-    if (ghostSample) {
+    const riderMoved = forceCamera || Math.abs((riderSample.dist ?? 0) - this._lastRiderDist) >= 0.4;
+    const ghostMoved =
+      ghostSample && (forceCamera || Math.abs((ghostSample.dist ?? 0) - this._lastGhostDist) >= 0.8);
+
+    if (riderMoved) {
+      this._lastRiderDist = riderSample.dist ?? 0;
+      this.riderMarker?.setLngLat([riderSample.lon, riderSample.lat]);
+    }
+    if (ghostMoved) {
+      this._lastGhostDist = ghostSample.dist ?? 0;
       this.ghostMarker?.setLngLat([ghostSample.lon, ghostSample.lat]);
     }
 
-    // Update completed ribbon throttled to every ~1s
     const now = performance.now();
-    if (forceCamera || now - this._lastCamUpdate > 70) {
+    if (forceCamera || (riderMoved && now - this._lastCamUpdate > 220)) {
       this._lastCamUpdate = now;
 
       if (this.cameraMode !== 'overview') {
@@ -284,7 +293,7 @@ export class MapView {
     } else {
       this.map.easeTo({
         ...opts,
-        duration: 180,
+        duration: 240,
         easing: (t) => t,
       });
     }

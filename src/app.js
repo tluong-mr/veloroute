@@ -141,6 +141,7 @@ const state = {
   recordedSamples: [],
   lastRecordSec: -1,
   lastProgressDrawMs: 0,
+  lastHudDrawMs: 0,
 };
 
 const logLines = [];
@@ -445,12 +446,16 @@ function updateFrame(dtSec, forceCamera = false) {
     sendTrainerCommand(nextSample, false);
   }
 
-  updateHud(nextSample, ghost);
-  mapView.update(nextSample, ghost, state.route, forceCamera);
-  elevChart.update(state.distM, ghost.dist);
-
   const now = performance.now();
-  if (now - state.lastProgressDrawMs > 900) {
+  if (forceCamera || now - state.lastHudDrawMs > 200) {
+    state.lastHudDrawMs = now;
+    updateHud(nextSample, ghost);
+  }
+
+  mapView.update(nextSample, ghost, state.route, forceCamera);
+  elevChart.update(state.distM, ghost.dist, forceCamera);
+
+  if (forceCamera || (state.isRunning && now - state.lastProgressDrawMs > 1500)) {
     state.lastProgressDrawMs = now;
     mapView.updateProgressLine(state.route, state.distM);
   }
@@ -460,13 +465,15 @@ function updateFrame(dtSec, forceCamera = false) {
   }
 }
 
-// Animation Loop
+// Throttled simulation loop (~15 Hz active, ~2.5 Hz idle) to keep CPU/GPU cool on Mac & iPad
 let lastTs = performance.now();
-function loop(ts) {
-  const dtSec = Math.min(0.25, Math.max(0, (ts - lastTs) / 1000));
-  lastTs = ts;
+function loop() {
+  const now = performance.now();
+  const dtSec = Math.min(0.5, Math.max(0, (now - lastTs) / 1000));
+  lastTs = now;
   updateFrame(dtSec, false);
-  requestAnimationFrame(loop);
+  const delayMs = state.isRunning || state.speedMps > 0.05 ? 66 : 400;
+  setTimeout(loop, delayMs);
 }
 
 // Event Listeners
@@ -698,7 +705,7 @@ async function boot() {
     appendLog(`Could not load route library: ${err.message}`);
   }
 
-  requestAnimationFrame(loop);
+  loop();
 }
 
 boot();
