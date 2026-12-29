@@ -28,21 +28,27 @@ A virtual cycling app — available as both a **Native macOS App** (SwiftUI + Ap
 
 ---
 
-## Native macOS App (Recommended on Mac)
+## Native macOS App (Recommended on Mac — No Install Required)
 
-For the lowest CPU and memory usage on macOS (14+), build the pure native **SwiftUI + Apple MapKit (Metal 3D Satellite) + CoreBluetooth** app — no Chrome, Electron, or Node.js required:
+For the lowest CPU and memory usage on **macOS 14+** (Apple Silicon & Intel Macs), download the standalone native **SwiftUI + Apple MapKit 3D + CoreBluetooth** app — **no Xcode, no Chrome, and no Node.js required**:
 
-1. Install **Xcode** (or Xcode Command Line Tools) on your Mac.
-2. Build and package `VeloRoute.app`:
-   ```bash
-   git clone https://github.com/tluong-mr/veloroute.git
-   cd veloroute
-   bash macos/build-app.sh
-   ```
-3. Double-click **`macos/VeloRoute.app`** in Finder (or drag it into `/Applications`).
-   - On first launch, allow Bluetooth access when macOS prompts.
-   - Automatically reads `.gpx` files from `public/routes/` when run from the repo, or from `~/Library/Application Support/VeloRoute/Routes` if moved to `/Applications`.
-   - To edit or run directly in Xcode: `open macos/Package.swift`.
+1. **Download:** Click **[Download VeloRoute-macOS.zip (Latest Release)](https://github.com/tluong-mr/veloroute/releases/latest/download/VeloRoute-macOS.zip)** *(~660 KB)*.
+2. **Install:** Double-click `VeloRoute-macOS.zip` to unzip, then drag **`VeloRoute.app`** into your **`/Applications`** folder.
+3. **First launch:** Double-click **`VeloRoute.app`** and allow Bluetooth when prompted.
+   - *macOS Gatekeeper note:* Because this free open-source app isn't notarized with a paid Apple Developer account, macOS may say `"VeloRoute" cannot be opened` the first time you launch it. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** once — it will open normally every time after that.
+
+<details>
+<summary><strong>Build from Source (Developers Only — requires Xcode)</strong></summary>
+
+```bash
+git clone https://github.com/tluong-mr/veloroute.git
+cd veloroute
+bash macos/build-app.sh
+```
+
+Or open `macos/Package.swift` directly in Xcode.
+
+</details>
 
 ---
 

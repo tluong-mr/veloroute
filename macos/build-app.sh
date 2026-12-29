@@ -9,16 +9,19 @@ CONTENTS="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS/MacOS"
 RESOURCES_DIR="$CONTENTS/Resources"
 
-echo "Building $APP_NAME (release)..."
+echo "Building $APP_NAME (Universal release: arm64 + x86_64)..."
 cd "$SCRIPT_DIR"
 if [[ -d "/Applications/Xcode.app/Contents/Developer" ]]; then
   export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
 fi
 export CLANG_MODULE_CACHE_PATH="$SCRIPT_DIR/.build/ModuleCache"
 mkdir -p "$CLANG_MODULE_CACHE_PATH"
-swift build -c release --disable-sandbox
+swift build -c release --arch arm64 --arch x86_64 --disable-sandbox
 
-BIN_PATH="$SCRIPT_DIR/.build/release/$APP_NAME"
+BIN_PATH="$SCRIPT_DIR/.build/apple/Products/Release/$APP_NAME"
+if [[ ! -f "$BIN_PATH" ]]; then
+  BIN_PATH="$SCRIPT_DIR/.build/release/$APP_NAME"
+fi
 if [[ ! -f "$BIN_PATH" ]]; then
   echo "Error: compiled binary not found at $BIN_PATH" >&2
   exit 1
