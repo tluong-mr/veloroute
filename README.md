@@ -1,6 +1,6 @@
 # VeloRoute — Virtual Cycling for Smart Trainers
 
-A local virtual cycling web app that turns your outdoor `.gpx` rides into interactive indoor workouts with **Web Bluetooth** control for **Saris H3**, **Wahoo KICKR / CORE**, **Zwift Hub / Hub One**, and other FTMS smart trainers.
+A virtual cycling app — available as both a **Native macOS App** (SwiftUI + Apple MapKit Metal 3D + CoreBluetooth) and a **Web App** (Mac / Windows / Linux / iPad) — that turns your outdoor `.gpx` rides into interactive indoor workouts with Bluetooth control for **Saris H3**, **Wahoo KICKR / CORE**, **Zwift Hub / Hub One**, and other FTMS smart trainers.
 
 **Now you can ride the exact routes you want, customized to you, just by uploading your `.gpx` file.** Want to relive the same intensity as your favorite outdoor group ride? Now you can. Want to dial it back for an easy-paced Coffee Ride? Now you can.
 
@@ -28,7 +28,31 @@ A local virtual cycling web app that turns your outdoor `.gpx` rides into intera
 
 ---
 
-## Requirements
+## Native macOS App (Recommended on Mac)
+
+For the lowest CPU and memory usage on macOS (14+), build the pure native **SwiftUI + Apple MapKit (Metal 3D Satellite) + CoreBluetooth** app — no Chrome, Electron, or Node.js required:
+
+1. Install **Xcode** (or Xcode Command Line Tools) on your Mac.
+2. Build and package `VeloRoute.app`:
+   ```bash
+   git clone https://github.com/tluong-mr/veloroute.git
+   cd veloroute
+   bash macos/build-app.sh
+   ```
+3. Double-click **`macos/VeloRoute.app`** in Finder (or drag it into `/Applications`).
+   - On first launch, allow Bluetooth access when macOS prompts.
+   - Automatically reads `.gpx` files from `public/routes/` when run from the repo, or from `~/Library/Application Support/VeloRoute/Routes` if moved to `/Applications`.
+   - To edit or run directly in Xcode: `open macos/Package.swift`.
+
+---
+
+## Web App (Mac / Windows / Linux / iPad)
+
+### Hosted (Zero Install)
+- **Desktop (Chrome / Edge):** Open **https://tluong-mr.github.io/veloroute/** directly — uploaded `.gpx` routes are saved locally in your browser.
+- **iPad:** Open **https://tluong-mr.github.io/veloroute/** inside **Bluefy – Web BLE Browser** (free on the App Store; Safari on iOS/iPadOS does not support Web Bluetooth).
+
+### Requirements (Local Web Server)
 
 - **Node.js** (v18+ recommended, zero npm dependencies required)
 - **Google Chrome** or **Microsoft Edge** (Safari and Firefox do not support Web Bluetooth)
@@ -139,21 +163,33 @@ All settings and optional keys are stored locally in your browser's `localStorag
 
 ```text
 veloroute/
-├── Launch VeloRoute.command   # Double-clickable macOS launcher
-├── Launch VeloRoute.bat       # Double-clickable Windows launcher
+├── macos/                     # Native macOS App (SwiftUI + MapKit 3D + CoreBluetooth)
+│   ├── Package.swift          # SwiftPM package (macOS 14+)
+│   ├── build-app.sh           # Builds & ad-hoc signs standalone VeloRoute.app
+│   └── Sources/VeloRoute/
+│       ├── VeloRouteApp.swift
+│       ├── ContentView.swift      # SwiftUI HUD, elevation chart, BLE & route sheets
+│       ├── MapKitView.swift       # Native Apple MapKit Metal 3D satellite chase-cam
+│       ├── BluetoothManager.swift # CoreBluetooth FTMS, Wahoo legacy & BLE HR
+│       ├── RideEngine.swift       # 10 Hz ride loop, ERG/SIM control & persistence
+│       ├── GPXModels.swift        # GPX parser, smoothing, ghost & Strava export
+│       └── Physics.swift          # Cycling power-to-speed physics & zones
+├── Launch VeloRoute.command   # Double-clickable macOS web launcher
+├── Launch VeloRoute.bat       # Double-clickable Windows web launcher
 ├── package.json
 ├── server.mjs                 # Zero-dependency local HTTP server & /api/routes
-├── index.html                 # Main cockpit UI & modals
+├── index.html                 # Main web cockpit UI & modals
 ├── styles.css                 # Translucent cycling HUD & library styles
 ├── public/
 │   └── routes/                # Persistent GPX route collection
 └── src/
-    ├── app.js                 # Main loop, HUD updates, state & shortcuts
+    ├── app.js                 # Web app loop, HUD updates, state & shortcuts
     ├── ftms.js                # Web Bluetooth controller (Saris H3, Wahoo, Zwift, FTMS & HR)
     ├── gpx.js                 # GPX parser, smoothing, ghost interpolation & GPX export
     ├── physics.js             # Real-time cycling power-to-speed physics & zones
     ├── mapView.js             # MapLibre GL 3D satellite chase-cam map
     ├── streetView.js          # Optional Mapillary / Google Street View overlay
     ├── elevationChart.js      # Interactive canvas elevation & power profile
-    └── routeLibrary.js        # Route picker modal, search, sort & upload
+    ├── routeLibrary.js        # Route picker modal, search, sort & upload
+    └── routeStore.js          # Dual-mode /api/routes + IndexedDB route persistence
 ```

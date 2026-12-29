@@ -9,3 +9,5 @@ node_modules/
 .env
 www/
 ios/
+macos/.build/
+macos/VeloRoute.app/
