@@ -14,6 +14,8 @@ import { StreetViewLayer } from './streetView.js';
 import { ElevationChart } from './elevationChart.js';
 import { RouteLibrary } from './routeLibrary.js';
 import { routeStore } from './routeStore.js';
+import { SimTrainer } from './simTrainer.js';
+import { startTicker, substeps } from './ticker.js';
 
 const STORAGE_KEY = 'veloroute_settings_v1';
 
@@ -163,6 +165,14 @@ function appendLog(msg) {
 }
 
 // Controllers
+const simTrainer = new SimTrainer();
+const simParam = new URLSearchParams(window.location.search).get('sim');
+if (simParam !== null) {
+  const watts = Number(simParam);
+  simTrainer.enabled = true;
+  simTrainer.simEffortWatts = Number.isFinite(watts) && watts > 0 ? watts : 165;
+}
+
 const mapView = new MapView('map', { lowPower: Boolean(state.settings.lowPowerMode) });
 document.body.classList.toggle('low-power', Boolean(state.settings.lowPowerMode));
 const streetView = new StreetViewLayer({
@@ -414,27 +424,46 @@ function updateHud(sample, ghost) {
 function updateFrame(dtSec, forceCamera = false) {
   if (!state.route) return;
 
-  const sample = sampleAtDistance(state.route, state.distM);
+  if (simTrainer.enabled && !h3.connected && dtSec > 0) {
+    const sampleForSim = sampleAtDistance(state.route, state.distM);
+    const simTel = simTrainer.step({
+      mode: state.mode,
+      targetErgWatts: computeTargetErg(sampleForSim),
+      gradePct: sampleForSim.grade,
+      dtSec: Math.min(dtSec, 5),
+      isRunning: state.isRunning,
+    });
+    state.livePower = simTel.powerWatts;
+    state.liveCadence = simTel.cadenceRpm;
+    if (state.externalHr === 0) {
+      state.liveHr = simTel.heartRateBpm;
+    }
+  }
 
   if (state.isRunning && dtSec > 0) {
-    state.elapsedSec += dtSec;
-    state.speedMps = stepCyclingPhysics({
-      speedMps: state.speedMps,
-      powerWatts: state.livePower,
-      gradePct: sample.grade,
-      totalMassKg: state.settings.totalMassKg,
-      dtSec,
-    });
-    state.distM = Math.min(state.route.totalDistanceM, state.distM + state.speedMps * dtSec);
+    for (const stepDt of substeps(dtSec)) {
+      const stepSample = sampleAtDistance(state.route, state.distM);
+      state.elapsedSec += stepDt;
+      state.speedMps = stepCyclingPhysics({
+        speedMps: state.speedMps,
+        powerWatts: state.livePower,
+        gradePct: stepSample.grade,
+        totalMassKg: state.settings.totalMassKg,
+        dtSec: stepDt,
+      });
+      state.distM = Math.min(state.route.totalDistanceM, state.distM + state.speedMps * stepDt);
+      if (state.distM >= state.route.totalDistanceM) break;
+    }
 
+    const recSample = sampleAtDistance(state.route, state.distM);
     // Record 1 Hz sample for GPX export
     const secBucket = Math.floor(state.elapsedSec);
     if (secBucket > state.lastRecordSec) {
       state.lastRecordSec = secBucket;
       state.recordedSamples.push({
-        lat: sample.lat,
-        lon: sample.lon,
-        ele: sample.ele,
+        lat: recSample.lat,
+        lon: recSample.lon,
+        ele: recSample.ele,
         timeIso: new Date().toISOString(),
         power: state.livePower,
         hr: state.liveHr,
@@ -448,7 +477,7 @@ function updateFrame(dtSec, forceCamera = false) {
       appendLog('🎉 Route complete! Click Export to save your indoor GPX.');
     }
   } else if (!state.isRunning) {
-    state.speedMps = Math.max(0, state.speedMps - 4 * dtSec);
+    state.speedMps = Math.max(0, state.speedMps - 4 * Math.min(dtSec, 5));
   }
 
   const nextSample = sampleAtDistance(state.route, state.distM);
@@ -478,15 +507,15 @@ function updateFrame(dtSec, forceCamera = false) {
   }
 }
 
-// Throttled simulation loop (~15 Hz active, ~2.5 Hz idle) to keep CPU/GPU cool on Mac & iPad
+// Background-safe simulation loop (~15 Hz active, ~2.5 Hz idle)
 let lastTs = performance.now();
 function loop() {
   const now = performance.now();
-  const dtSec = Math.min(0.5, Math.max(0, (now - lastTs) / 1000));
+  const isIdle = !state.isRunning && state.speedMps <= 0.05;
+  if (isIdle && now - lastTs < 400) return;
+  const dtSec = Math.max(0, (now - lastTs) / 1000);
   lastTs = now;
   updateFrame(dtSec, false);
-  const delayMs = state.isRunning || state.speedMps > 0.05 ? 66 : 400;
-  setTimeout(loop, delayMs);
 }
 
 // Event Listeners
@@ -725,7 +754,7 @@ async function boot() {
     appendLog(`Could not load route library: ${err.message}`);
   }
 
-  loop();
+  startTicker(loop, 66);
 }
 
 boot();

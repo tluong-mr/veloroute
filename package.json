@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.mjs",
     "dev": "node server.mjs",
+    "test": "node --test",
     "build:web": "node scripts/build-web.mjs",
     "ios:sync": "node scripts/build-web.mjs && npx cap sync ios",
     "ios:open": "npx cap open ios"
