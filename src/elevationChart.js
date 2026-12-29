@@ -10,6 +10,8 @@ export class ElevationChart {
     this.route = null;
     this.riderDistM = 0;
     this.ghostDistM = 0;
+    this.ghostVisible = true;
+    this.riders = [];
     this.units = 'imperial';
     this.showPowerOverlay = true;
     this._dragging = false;
@@ -47,6 +49,30 @@ export class ElevationChart {
 
   setUnits(units) {
     this.units = units;
+    this.render();
+  }
+
+  setGhostVisible(visible) {
+    this.ghostVisible = Boolean(visible);
+    this.render();
+  }
+
+  setRiders(riders) {
+    const next = riders || [];
+    let changed = next.length !== this.riders.length;
+    if (!changed) {
+      for (let i = 0; i < next.length; i++) {
+        if (
+          next[i].color !== this.riders[i].color ||
+          Math.abs((next[i].distM ?? 0) - (this.riders[i].distM ?? 0)) >= 12
+        ) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (!changed) return;
+    this.riders = next.map((r) => ({ distM: r.distM, color: r.color }));
     this.render();
   }
 
@@ -176,15 +202,46 @@ export class ElevationChart {
     ctx.stroke();
 
     // Ghost rider marker
-    const ghostX = xOf(this.ghostDistM);
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)';
-    ctx.setLineDash([3, 3]);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(ghostX, padTop);
-    ctx.lineTo(ghostX, h - padBottom);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (this.ghostVisible) {
+      const ghostX = xOf(this.ghostDistM);
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)';
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(ghostX, padTop);
+      ctx.lineTo(ghostX, h - padBottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Friends' dots on elevation line
+    if (this.riders.length > 0) {
+      for (const r of this.riders) {
+        const rx = xOf(Math.max(0, Math.min(totalDist, r.distM)));
+        // Find elevation at rider distance via binary search
+        let lo = 0;
+        let hi = pts.length - 1;
+        while (lo + 1 < hi) {
+          const mid = (lo + hi) >> 1;
+          if (pts[mid].dist <= r.distM) lo = mid;
+          else hi = mid;
+        }
+        const a = pts[lo];
+        const b = pts[hi];
+        const span = b.dist - a.dist;
+        const frac = span > 0 ? Math.max(0, Math.min(1, (r.distM - a.dist) / span)) : 0;
+        const rEle = a.ele + (b.ele - a.ele) * frac;
+        const ry = yOfEle(rEle);
+
+        ctx.fillStyle = r.color || '#22d3ee';
+        ctx.beginPath();
+        ctx.arc(rx, ry, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#090e1a';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+    }
 
     // Active rider marker
     ctx.strokeStyle = '#f97316';

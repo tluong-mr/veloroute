@@ -70,7 +70,7 @@
             <span id="hud-grade" class="val grade-val">0.0%</span>
             <span class="sub">Slope</span>
           </div>
-          <div class="center-item">
+          <div id="hud-ghost-item" class="center-item">
             <span class="label">vs Ghost</span>
             <span id="hud-ghost" class="ghost-badge">EVEN</span>
           </div>
@@ -92,6 +92,9 @@
           <button id="btn-street" class="btn" title="Toggle optional Mapillary / Google Street View panel">
             Street View
           </button>
+          <button id="btn-ride-together" class="btn hidden" title="Ride the same route live with up to 8 friends">
+            Ride Together
+          </button>
           <button id="btn-routes" class="btn" title="Browse or add GPX routes in your library">
             <span>Routes</span>
             <span id="route-count" class="count-pill">1</span>
@@ -102,22 +105,44 @@
         </div>
       </div>
 
-      <!-- Middle Row: Optional Street View (left) & Trainer Control Drawer (right) -->
+      <!-- Middle Row: Left Column (Room + Optional Street View) & Trainer Control Drawer (right) -->
       <div class="middle-row">
-        <div id="street-panel" class="glass street-panel hidden hud-interactive">
-          <div class="street-header">
-            <span id="street-status">Street View</span>
-            <button id="btn-close-street" class="btn" style="padding: 2px 7px; font-size: 10px">
-              Hide
-            </button>
+        <div class="left-column">
+          <div id="room-panel" class="glass room-panel hidden hud-interactive">
+            <div class="room-header">
+              <div class="room-header-left">
+                <span class="panel-title">Ride Together</span>
+                <span id="room-code-badge" class="room-code-badge"></span>
+              </div>
+              <span id="room-phase-badge" class="room-phase-badge">Lobby</span>
+            </div>
+            <div class="room-meta">
+              <span id="room-keep-badge" class="room-keep-badge">Keep Together</span>
+              <button id="btn-copy-invite" class="btn room-copy-btn">Copy Invite Link</button>
+            </div>
+            <div id="room-message" class="room-message hidden"></div>
+            <div id="room-rider-list" class="room-rider-list"></div>
+            <div class="room-actions">
+              <button id="btn-room-start" class="btn btn-orange">Start Ride</button>
+              <button id="btn-room-leave" class="btn">Leave</button>
+            </div>
           </div>
-          <div class="street-body">
-            <img id="street-img" class="hidden" alt="Street level view along route" />
-            <div id="street-empty" class="street-empty">
-              <span>Add a free Mapillary token or Google Street View key in Settings to enable street-level photos.</span>
-              <button id="btn-street-settings" class="btn btn-primary" style="padding: 5px 10px">
-                Open Settings
+
+          <div id="street-panel" class="glass street-panel hidden hud-interactive">
+            <div class="street-header">
+              <span id="street-status">Street View</span>
+              <button id="btn-close-street" class="btn" style="padding: 2px 7px; font-size: 10px">
+                Hide
               </button>
+            </div>
+            <div class="street-body">
+              <img id="street-img" class="hidden" alt="Street level view along route" />
+              <div id="street-empty" class="street-empty">
+                <span>Add a free Mapillary token or Google Street View key in Settings to enable street-level photos.</span>
+                <button id="btn-street-settings" class="btn btn-primary" style="padding: 5px 10px">
+                  Open Settings
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -214,12 +239,46 @@
             <span class="legend-item">
               <span class="swatch" style="background:#facc15"></span> GPX Power
             </span>
-            <span class="legend-item">
+            <span id="legend-ghost" class="legend-item">
               <span class="swatch" style="background:#c084fc"></span> Ghost
             </span>
           </div>
         </div>
         <canvas id="elevation-canvas"></canvas>
+      </div>
+
+      <!-- Large Centered Countdown Overlay -->
+      <div id="room-countdown" class="room-countdown hidden"></div>
+    </div>
+
+    <!-- Ride Together Modal -->
+    <div id="room-modal" class="modal-backdrop hidden">
+      <div class="glass modal">
+        <h2 id="room-modal-title">Ride Together</h2>
+        <p id="room-modal-subtitle" class="modal-note">
+          Create a live group ride using your current route (up to 8 riders).
+        </p>
+        <form id="room-form" class="room-form">
+          <div class="field">
+            <label for="room-input-name">Your name</label>
+            <input id="room-input-name" type="text" maxlength="20" placeholder="Rider" autocomplete="nickname" required />
+          </div>
+          <div id="room-create-options" class="room-create-options">
+            <label class="room-check-row">
+              <input id="room-check-keep" type="checkbox" checked />
+              <span>Keep Together: everyone stays in one group</span>
+            </label>
+            <label class="room-check-row">
+              <input id="room-check-trim" type="checkbox" checked />
+              <span>Hide the first and last 200 m of this route</span>
+            </label>
+          </div>
+          <p id="room-modal-error" class="room-modal-error hidden"></p>
+          <div class="modal-actions">
+            <button id="btn-close-room-modal" type="button" class="btn">Cancel</button>
+            <button id="btn-room-submit" type="submit" class="btn btn-primary">Create Ride</button>
+          </div>
+        </form>
       </div>
     </div>
 
