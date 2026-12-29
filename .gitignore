@@ -3,7 +3,9 @@
 public/routes/*.gpx
 !public/routes/Default.gpx
 
-# macOS & tooling
+# macOS, iOS build outputs & tooling
 .DS_Store
 node_modules/
 .env
+www/
+ios/

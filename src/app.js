@@ -13,6 +13,7 @@ import { MapView } from './mapView.js';
 import { StreetViewLayer } from './streetView.js';
 import { ElevationChart } from './elevationChart.js';
 import { RouteLibrary } from './routeLibrary.js';
+import { routeStore } from './routeStore.js';
 
 const STORAGE_KEY = 'veloroute_settings_v1';
 
@@ -311,9 +312,7 @@ function applySettingsToUi() {
 
 async function loadRouteByMeta(meta) {
   try {
-    const resp = await fetch(meta.url);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const xmlText = await resp.text();
+    const xmlText = await routeStore.getXml(meta);
     loadRouteFromXml(xmlText, meta.filename.replace(/\.gpx$/i, ''));
     routeLibrary.setActiveFilename(meta.filename);
     localStorage.setItem('veloroute_last_route', meta.filename);
@@ -588,17 +587,31 @@ el.btnReset.addEventListener('click', () => {
   }
 });
 
-el.btnExport.addEventListener('click', () => {
+el.btnExport.addEventListener('click', async () => {
   if (state.recordedSamples.length < 2) {
     appendLog('Ride for a few seconds before exporting a GPX file.');
     return;
   }
   const xml = exportRideGpx(state.recordedSamples, state.route?.name || 'BayTrail Ride');
+  const filename = `VeloRoute_${new Date().toISOString().slice(0, 10)}.gpx`;
+  const file = new File([xml], filename, { type: 'application/gpx+xml' });
+
+  // On iPad/iOS, use native Share Sheet (AirDrop / Save to Files / Strava) when supported
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: filename });
+      appendLog(`Shared ${state.recordedSamples.length}s indoor ride GPX.`);
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+    }
+  }
+
   const blob = new Blob([xml], { type: 'application/gpx+xml' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `VeloRoute_${new Date().toISOString().slice(0, 10)}.gpx`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
   appendLog(`Exported ${state.recordedSamples.length}s indoor ride GPX.`);

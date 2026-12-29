@@ -1,0 +1,11 @@
+{
+  "appId": "com.veloroute.cycling",
+  "appName": "VeloRoute",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false,
+    "preferredContentMode": "mobile"
+  }
+}

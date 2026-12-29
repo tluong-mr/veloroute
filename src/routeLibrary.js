@@ -1,4 +1,5 @@
 import { formatDistance, formatElevation, formatDuration } from './physics.js';
+import { routeStore } from './routeStore.js';
 
 function buildSparklineSvg(sparkline = []) {
   if (!sparkline || sparkline.length < 2) {
@@ -135,10 +136,7 @@ export class RouteLibrary {
 
   async refresh() {
     try {
-      const resp = await fetch('/api/routes');
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      this.routes = data.routes || [];
+      this.routes = await routeStore.list();
       if (this.countBadgeEl) {
         this.countBadgeEl.textContent = String(this.routes.length);
       }
@@ -158,16 +156,10 @@ export class RouteLibrary {
     for (const file of files) {
       try {
         const xml = await file.text();
-        const resp = await fetch('/api/routes', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filename: file.name, xml }),
-        });
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+        const saved = await routeStore.save(file.name, xml);
         added++;
-        if (!firstAdded) firstAdded = data.route;
-        this.onLog(`Saved "${data.route.name}" (${data.route.filename}) to Route Library.`);
+        if (!firstAdded) firstAdded = saved;
+        this.onLog(`Saved "${saved.name}" (${saved.filename}) to Route Library.`);
       } catch (err) {
         this.statusEl.textContent = `Error saving ${file.name}: ${err.message}`;
       }
@@ -175,7 +167,8 @@ export class RouteLibrary {
 
     await this.refresh();
     if (added > 0) {
-      this.statusEl.textContent = `Added ${added} route${added > 1 ? 's' : ''} to public/routes/`;
+      const where = routeStore.isLocalStorageMode() ? 'on-device library' : 'public/routes/';
+      this.statusEl.textContent = `Added ${added} route${added > 1 ? 's' : ''} to ${where}`;
       if (autoSelectFirst && firstAdded) {
         this.onSelectRoute(firstAdded);
         this.close();
@@ -190,16 +183,10 @@ export class RouteLibrary {
       return;
     }
     try {
-      const resp = await fetch(`/api/routes/${encodeURIComponent(route.filename)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: trimmed }),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+      const updated = await routeStore.rename(route.filename, trimmed);
       this.statusEl.textContent = `Renamed to "${trimmed}"`;
       this.onLog(`Renamed ${route.filename} → "${trimmed}".`);
-      this.onRenameRoute(data.route);
+      this.onRenameRoute(updated);
       await this.refresh();
     } catch (err) {
       this.statusEl.textContent = `Rename failed: ${err.message}`;
@@ -212,13 +199,7 @@ export class RouteLibrary {
       return;
     }
     try {
-      const resp = await fetch(`/api/routes/${encodeURIComponent(route.filename)}`, {
-        method: 'DELETE',
-      });
-      if (!resp.ok) {
-        const data = await resp.json().catch(() => ({}));
-        throw new Error(data.error || `HTTP ${resp.status}`);
-      }
+      await routeStore.remove(route.filename);
       this.onLog(`Removed ${route.filename} from Route Library.`);
       await this.refresh();
     } catch (err) {
