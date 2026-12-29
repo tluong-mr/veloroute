@@ -5,8 +5,9 @@ import { lerpAngle } from './gpx.js';
  * Uses free Esri World Imagery + AWS Terrarium 3D Terrain DEM (zero API keys required).
  */
 export class MapView {
-  constructor(containerId) {
+  constructor(containerId, { lowPower = false } = {}) {
     this.containerId = containerId;
+    this.lowPower = Boolean(lowPower);
     this.map = null;
     this.ready = false;
     this.cameraMode = 'chase3d'; // 'chase3d' | 'follow2d' | 'overview'
@@ -24,78 +25,89 @@ export class MapView {
       throw new Error('MapLibre GL failed to load. Please check your internet connection.');
     }
 
-    const style = {
-      version: 8,
-      sources: {
-        'esri-satellite': {
-          type: 'raster',
-          tiles: [
-            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-          ],
-          tileSize: 256,
-          maxzoom: 19,
-          attribution: 'Imagery © Esri',
-        },
-        'esri-labels': {
-          type: 'raster',
-          tiles: [
-            'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-          ],
-          tileSize: 256,
-          maxzoom: 19,
-        },
-        'terrain-dem': {
-          type: 'raster-dem',
-          tiles: [
-            'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
-          ],
-          encoding: 'terrarium',
-          tileSize: 256,
-          maxzoom: 15,
+    const sources = {
+      'esri-satellite': {
+        type: 'raster',
+        tiles: [
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        ],
+        tileSize: 256,
+        maxzoom: this.lowPower ? 17 : 19,
+        attribution: 'Imagery © Esri',
+      },
+    };
+
+    const layers = [
+      {
+        id: 'satellite-layer',
+        type: 'raster',
+        source: 'esri-satellite',
+        paint: {
+          'raster-saturation': 0.08,
+          'raster-contrast': 0.06,
         },
       },
-      layers: [
-        {
-          id: 'satellite-layer',
-          type: 'raster',
-          source: 'esri-satellite',
-          paint: {
-            'raster-saturation': 0.08,
-            'raster-contrast': 0.06,
-          },
-        },
-        {
-          id: 'labels-layer',
-          type: 'raster',
-          source: 'esri-labels',
-          paint: {
-            'raster-opacity': 0.55,
-          },
-        },
-      ],
-      sky: {
+    ];
+
+    if (!this.lowPower) {
+      sources['esri-labels'] = {
+        type: 'raster',
+        tiles: [
+          'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        ],
+        tileSize: 256,
+        maxzoom: 19,
+      };
+      sources['terrain-dem'] = {
+        type: 'raster-dem',
+        tiles: [
+          'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
+        ],
+        encoding: 'terrarium',
+        tileSize: 256,
+        maxzoom: 15,
+      };
+      layers.push({
+        id: 'labels-layer',
+        type: 'raster',
+        source: 'esri-labels',
+        paint: { 'raster-opacity': 0.55 },
+      });
+    }
+
+    const style = {
+      version: 8,
+      sources,
+      layers,
+    };
+
+    if (!this.lowPower) {
+      style.sky = {
         'sky-color': '#0b192c',
         'sky-horizon-blend': 0.45,
         'horizon-color': '#38bdf8',
         'horizon-fog-blend': 0.55,
         'fog-color': '#0f172a',
         'fog-ground-blend': 0.35,
-      },
-      terrain: {
+      };
+      style.terrain = {
         source: 'terrain-dem',
         exaggeration: 1.35,
-      },
-    };
+      };
+    }
 
     this.map = new window.maplibregl.Map({
       container: this.containerId,
       style,
       center: initialCenter,
-      zoom: 16.8,
-      pitch: 68,
+      zoom: this.lowPower ? 16.0 : 16.8,
+      pitch: this.lowPower ? 42 : 68,
       bearing: 0,
-      maxPitch: 82,
+      maxPitch: this.lowPower ? 55 : 82,
       antialias: false,
+      fadeDuration: this.lowPower ? 0 : 150,
+      pixelRatio: this.lowPower ? 1 : Math.min(window.devicePixelRatio || 1, 1.5),
+      maxTileCacheSize: this.lowPower ? 18 : 60,
     });
 
     this.map.on('load', () => {
@@ -226,7 +238,8 @@ export class MapView {
     }
 
     const now = performance.now();
-    if (forceCamera || (riderMoved && now - this._lastCamUpdate > 220)) {
+    const camInterval = this.lowPower ? 420 : 220;
+    if (forceCamera || (riderMoved && now - this._lastCamUpdate > camInterval)) {
       this._lastCamUpdate = now;
 
       if (this.cameraMode !== 'overview') {
@@ -277,14 +290,14 @@ export class MapView {
       this.cameraMode === 'chase3d'
         ? {
             center: [centerLon, centerLat],
-            zoom: 17.2,
-            pitch: 70,
+            zoom: this.lowPower ? 16.0 : 17.2,
+            pitch: this.lowPower ? 42 : 70,
             bearing: this.currentBearing,
           }
         : {
             center: [sample.lon, sample.lat],
             zoom: 15.2,
-            pitch: 32,
+            pitch: this.lowPower ? 0 : 32,
             bearing: this.currentBearing,
           };
 
@@ -293,7 +306,7 @@ export class MapView {
     } else {
       this.map.easeTo({
         ...opts,
-        duration: 240,
+        duration: this.lowPower ? 420 : 240,
         easing: (t) => t,
       });
     }

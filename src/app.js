@@ -17,11 +17,20 @@ import { routeStore } from './routeStore.js';
 
 const STORAGE_KEY = 'veloroute_settings_v1';
 
+function isMobileOrIpad() {
+  const ua = navigator.userAgent || '';
+  return (
+    /iPad|iPhone|iPod|Android/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
 const DEFAULT_SETTINGS = {
   units: 'imperial',
   ftp: 200,
   totalMassKg: 84,
   trainerProfile: 'saris-h3',
+  lowPowerMode: isMobileOrIpad(),
   streetProvider: 'mapillary',
   mapillaryToken: '',
   googleApiKey: '',
@@ -114,6 +123,7 @@ const el = {
   setStreetProvider: document.getElementById('set-street-provider'),
   setMapillaryToken: document.getElementById('set-mapillary-token'),
   setGoogleKey: document.getElementById('set-google-key'),
+  setLowPower: document.getElementById('set-low-power'),
   btnCancelSettings: document.getElementById('btn-cancel-settings'),
   btnSaveSettings: document.getElementById('btn-save-settings'),
 };
@@ -153,7 +163,8 @@ function appendLog(msg) {
 }
 
 // Controllers
-const mapView = new MapView('map');
+const mapView = new MapView('map', { lowPower: Boolean(state.settings.lowPowerMode) });
+document.body.classList.toggle('low-power', Boolean(state.settings.lowPowerMode));
 const streetView = new StreetViewLayer({
   panelEl: el.streetPanel,
   imgEl: el.streetImg,
@@ -301,6 +312,8 @@ function applySettingsToUi() {
   el.setStreetProvider.value = s.streetProvider;
   el.setMapillaryToken.value = s.mapillaryToken;
   el.setGoogleKey.value = s.googleApiKey;
+  if (el.setLowPower) el.setLowPower.checked = Boolean(s.lowPowerMode);
+  document.body.classList.toggle('low-power', Boolean(s.lowPowerMode));
 
   elevChart.setUnits(s.units);
   routeLibrary.setUnits(s.units);
@@ -650,11 +663,14 @@ el.btnSettings.addEventListener('click', () => {
 });
 el.btnCancelSettings.addEventListener('click', () => el.modal.classList.add('hidden'));
 el.btnSaveSettings.addEventListener('click', () => {
+  const prevLowPower = Boolean(state.settings.lowPowerMode);
+  const nextLowPower = Boolean(el.setLowPower?.checked);
   state.settings = {
     ...state.settings,
     units: el.setUnits.value,
     ftp: Math.max(80, Math.min(500, Number(el.setFtp.value) || 200)),
     totalMassKg: Math.max(45, Math.min(150, Number(el.setWeight.value) || 84)),
+    lowPowerMode: nextLowPower,
     streetProvider: el.setStreetProvider.value,
     mapillaryToken: el.setMapillaryToken.value.trim(),
     googleApiKey: el.setGoogleKey.value.trim(),
@@ -662,6 +678,10 @@ el.btnSaveSettings.addEventListener('click', () => {
   saveSettings(state.settings);
   applySettingsToUi();
   el.modal.classList.add('hidden');
+  if (prevLowPower !== nextLowPower) {
+    location.reload();
+    return;
+  }
   if (state.route) updateFrame(0, false);
 });
 
