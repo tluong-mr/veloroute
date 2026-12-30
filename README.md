@@ -10,6 +10,7 @@ A virtual cycling app — available as both a **Native macOS App** (SwiftUI + Ap
 
 ## Features
 
+- **Ride Together (Live Multi-User Group Rides — Web):** Ride any `.gpx` route live with up to **8 friends** from anywhere via a single `#room=` invite link — no accounts, no database, synchronized 5-second countdown, live map & elevation markers, **Keep Together** group pacing, and automatic 200 m start/end privacy trimming.
 - **3D Satellite Chase-Cam (Zero API Keys Required):** Powered by MapLibre GL with free Esri satellite imagery and 3D terrain relief, plus `3D Chase`, `2D Follow`, and `Overview` camera modes.
 - **Multi-Trainer Bluetooth Control (FTMS + Wahoo Legacy):**
   - **Saris H3 / H3+** (`FTMS 0x1826`)
@@ -210,25 +211,32 @@ veloroute/
 
 ---
 
-## Ride Together (Group Rides on Web)
+## Ride Together (Group Rides with Friends — Web)
 
-Up to **8 riders** can open one invite link and ride the same GPX route together on the live 3D map (Web app only — Chrome, Edge, or Bluefy on iPad).
+Up to **8 riders** can open one invite link and ride the exact same `.gpx` route together live on the 3D map from anywhere in the world — no accounts, no logins, and no route database required. *(Web app only: Chrome, Edge, or Bluefy on iPad.)*
 
-### Setup (Supabase Realtime)
-1. Create a free [Supabase](https://supabase.com/) project (keep **Allow public access to channels** enabled in Realtime Settings).
-2. Add your project URL and **publishable** key (`sb_publishable_...` — never a secret or service-role key) to `src/config.js`.
-3. When `SUPABASE_URL` is configured, the **Ride Together** button appears in the top bar.
+### How to Ride With Friends
+1. Open **[https://tluong-mr.github.io/veloroute/](https://tluong-mr.github.io/veloroute/)** (or your local server) and load any `.gpx` route.
+2. Click **Ride Together** in the top bar, enter your name, choose your options:
+   - **Keep Together (on by default):** Smoothly paces riders of different fitness levels so everyone stays in one group (stragglers > 100 m behind get a gradual catch-up boost without slowing the front group).
+   - **Hide first & last 200 m (on by default):** Trims the start and finish of the route before sharing to protect home locations.
+3. Click **Create Ride**, then click **Copy Invite Link** and send the `#room=CODE` URL to your friends.
+4. Once everyone is in the lobby, **anyone** can click **Start Ride** (or press `Space`) to trigger a synchronized 5-second countdown.
+5. **Rejoin & Reconnect:** If someone reloads or loses Wi-Fi mid-ride, they can keep riding and automatically reconnect or rejoin the main group.
 
-### Creating & Joining a Ride
-1. Load any GPX route, click **Ride Together**, enter your name, choose **Keep Together** (on by default) and **Hide first & last 200 m** (on by default), and click **Create Ride**.
-2. Click **Copy Invite Link** and share the `#room=CODE` URL with friends.
-3. Anyone in the lobby can click **Start Ride** (or press `Space`) to begin a synchronized 5-second countdown.
+### Privacy & What Is Shared
+- **Peer-to-peer only:** Routes are sent directly between riders over Supabase Realtime Broadcast and are never stored on a server.
+- **Cleaned GPX:** Historical power, heart rate, cadence, and timestamps are stripped before sharing; routes are evenly sampled to at most 3,000 points.
+- **Live telemetry:** Anyone with the invite link can join and see rider names, route positions, and live watts. **Live heart rate never leaves your device.**
 
-### Privacy & Security
-- **No server storage:** Routes are shared peer-to-peer over Supabase Realtime Broadcast and are never stored in a database.
-- **Trimmed & stripped:** Original GPX power, heart rate, cadence, and timestamps are removed before sharing, and the first/last 200 m are trimmed by default to protect home locations.
-- **Live telemetry:** Anyone with the invite link can join and see rider names, route positions, and live watts. Live heart rate never leaves your device.
+### Self-Hosting / Supabase Setup
+1. Create a free [Supabase](https://supabase.com/) project (keep **Allow public access to channels** enabled under **Realtime → Settings**).
+2. Add your Project URL and **publishable** key (`sb_publishable_...` — never a secret or service-role key) to `src/config.js`.
+3. When `SUPABASE_URL` is configured, the **Ride Together** button appears automatically.
 
 ### Developer Testing
-- Run unit tests: `npm test`
-- Simulate a smart trainer without Bluetooth hardware by adding `?sim=165` (effort in watts) to the URL, e.g. `http://localhost:5173/?sim=200`. Open a normal window and an Incognito window to test two riders side by side.
+- Run the unit test suite (`40` tests):
+  ```bash
+  npm test
+  ```
+- Simulate a smart trainer without Bluetooth hardware using `?sim=<watts>` (e.g. `http://localhost:5173/?sim=200`). Open a normal window and an Incognito window with different wattages to test two riders side by side.
