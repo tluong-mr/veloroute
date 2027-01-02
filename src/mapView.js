@@ -13,6 +13,8 @@ export class MapView {
     this.cameraMode = 'chase3d'; // 'chase3d' | 'follow2d' | 'overview'
     this.riderMarker = null;
     this.ghostMarker = null;
+    this.ghostVisible = true;
+    this.friendMarkers = new Map();
     this.currentBearing = 0;
     this.route = null;
     this._lastCamUpdate = 0;
@@ -169,6 +171,7 @@ export class MapView {
       const ghostEl = document.createElement('div');
       ghostEl.className = 'marker-ghost';
       ghostEl.innerHTML = '<div class="marker-ghost-dot"></div><span class="marker-tag">GHOST</span>';
+      if (!this.ghostVisible) ghostEl.classList.add('hidden');
       this.ghostMarker = new window.maplibregl.Marker({ element: ghostEl, anchor: 'center' })
         .setLngLat(initialCenter)
         .addTo(this.map);
@@ -185,6 +188,60 @@ export class MapView {
         this.setRoute(this.route);
       }
     });
+  }
+
+  setGhostVisible(visible) {
+    this.ghostVisible = Boolean(visible);
+    if (this.ghostMarker) {
+      this.ghostMarker.getElement().classList.toggle('hidden', !this.ghostVisible);
+    }
+  }
+
+  /**
+   * Renders live friend markers on the map, reused by id and removed when they leave.
+   * All names are rendered strictly via textContent.
+   */
+  setRiders(riders) {
+    if (!this.ready || !this.map) return;
+    const seen = new Set();
+
+    for (const r of riders || []) {
+      seen.add(r.id);
+      let entry = this.friendMarkers.get(r.id);
+      if (!entry) {
+        const el = document.createElement('div');
+        el.className = 'marker-friend';
+
+        const dot = document.createElement('div');
+        dot.className = 'marker-friend-dot';
+        dot.style.background = r.color;
+
+        const tag = document.createElement('span');
+        tag.className = 'marker-friend-tag';
+        tag.textContent = r.name;
+
+        el.appendChild(dot);
+        el.appendChild(tag);
+
+        const marker = new window.maplibregl.Marker({ element: el, anchor: 'center' })
+          .setLngLat([r.lon, r.lat])
+          .addTo(this.map);
+        entry = { marker, el, dot, tag };
+        this.friendMarkers.set(r.id, entry);
+      } else {
+        entry.marker.setLngLat([r.lon, r.lat]);
+        if (entry.tag.textContent !== r.name) entry.tag.textContent = r.name;
+        if (entry.dot.style.background !== r.color) entry.dot.style.background = r.color;
+      }
+      entry.el.classList.toggle('stale', Boolean(r.stale));
+    }
+
+    for (const [id, entry] of this.friendMarkers.entries()) {
+      if (!seen.has(id)) {
+        entry.marker.remove();
+        this.friendMarkers.delete(id);
+      }
+    }
   }
 
   setRoute(route) {

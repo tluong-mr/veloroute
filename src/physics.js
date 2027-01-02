@@ -90,3 +90,16 @@ export function formatElevation(meters, units = 'imperial') {
   }
   return { value: Math.round(meters * 3.28084).toString(), unit: 'ft' };
 }
+
+export function formatGap(deltaM, units = 'imperial') {
+  if (!Number.isFinite(deltaM) || Math.abs(deltaM) < 8) {
+    return 'EVEN';
+  }
+  const sign = deltaM > 0 ? '+' : '-';
+  const absM = Math.abs(deltaM);
+  if (units === 'metric') {
+    return absM >= 1000 ? `${sign}${(absM / 1000).toFixed(2)} km` : `${sign}${Math.round(absM)} m`;
+  }
+  const ft = absM * 3.28084;
+  return ft >= 1000 ? `${sign}${(absM / 1609.344).toFixed(2)} mi` : `${sign}${Math.round(ft)} ft`;
+}

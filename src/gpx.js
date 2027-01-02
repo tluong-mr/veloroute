@@ -99,6 +99,10 @@ export function parseGpx(xmlText, fallbackName = 'Uploaded Route') {
     });
   }
 
+  return buildRoute(name, raw);
+}
+
+export function buildRoute(name, raw) {
   // Build cumulative distance
   let cumDist = 0;
   for (let i = 0; i < raw.length; i++) {
